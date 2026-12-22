@@ -609,60 +609,102 @@
                         $npCerradas  = array_filter($notasPedido, fn($np) => $np->estado !== 'pendiente');
                         $todasCerradas = empty($npVivas);
                     ?>
-                    <div class="d-flex justify-content-between mb-2">
+                    <?php
+                        $npTotalVivas = 0; $npTotalAll = 0;
+                        foreach ($notasPedido as $np) {
+                            if ($np->estado !== 'anulada') $npTotalAll += (float) $np->total;
+                            if ($np->estado === 'pendiente') $npTotalVivas += (float) $np->total;
+                        }
+                        $npBadge = static function ($e) {
+                            return match ($e) {
+                                'pendiente' => '<span class="badge badge-warning text-dark">Pendiente</span>',
+                                'facturada' => '<span class="badge badge-success">Facturada</span>',
+                                'anulada'   => '<span class="badge badge-danger">Anulada</span>',
+                                default     => '<span class="badge badge-secondary">' . esc(ucfirst($e)) . '</span>',
+                            };
+                        };
+                    ?>
+                    <style>
+                        .np-asoc-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.4rem; margin-bottom:.6rem; }
+                        .np-asoc-card { background:#fff; border:1px solid #e3e6ea; border-left:4px solid #adb5bd; border-radius:.6rem; padding:.6rem .8rem; margin-bottom:.5rem; display:flex; flex-direction:column; gap:.25rem; }
+                        .np-asoc-card.is-pendiente { border-left-color:#ffc107; }
+                        .np-asoc-card.is-facturada { border-left-color:#28a745; }
+                        .np-asoc-card.is-anulada { border-left-color:#dc3545; opacity:.75; }
+                        .np-asoc-card .top, .np-asoc-card .bot { display:flex; justify-content:space-between; align-items:center; gap:.5rem; }
+                        .np-asoc-card .cli { font-weight:600; line-height:1.2; }
+                        .np-asoc-card .tot { font-weight:700; font-size:1.1rem; }
+                        .np-asoc-card .meta { font-size:.78rem; color:#6c757d; }
+                        .np-asoc-resumen { display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap; background:#f1f5fb; border-radius:.5rem; padding:.5rem .8rem; font-size:.85rem; margin-top:.4rem; }
+                        .np-asoc-table th { white-space:nowrap; }
+                        .np-asoc-table tr.is-anulada td { text-decoration:line-through; color:#999; }
+                    </style>
+                    <div class="np-asoc-head">
                         <h6 class="mb-0">
                             <i class="fa-solid fa-file-invoice mr-1 text-primary"></i>
                             Notas de Pedido asociadas
                             <span class="badge badge-primary ml-1"><?= count($notasPedido) ?></span>
                         </h6>
                         <?php if ($todasCerradas): ?>
-                            <span class="badge badge-success" style="font-size:.75rem;">
+                            <span class="badge badge-success" style="font-size:.78rem; white-space:normal;">
                                 <i class="fa-solid fa-check mr-1"></i> Todas facturadas — apta para cerrar
                             </span>
                         <?php else: ?>
-                            <span class="badge badge-warning text-dark" style="font-size:.75rem;">
+                            <span class="badge badge-warning text-dark" style="font-size:.78rem;">
                                 <i class="fa-solid fa-clock mr-1"></i> <?= count($npVivas) ?> pendiente<?= count($npVivas) !== 1 ? 's' : '' ?>
                             </span>
                         <?php endif; ?>
                     </div>
-                    <div class="table-responsive">
-                        <table class="table table-sm table-bordered mb-0" style="font-size:.82rem;">
+
+                    <!-- Móvil: cards -->
+                    <div class="d-md-none">
+                        <?php foreach ($notasPedido as $np): ?>
+                            <a href="<?= base_url('pedidos/' . $np->id) ?>" target="_blank" class="text-dark text-decoration-none" style="text-decoration:none;">
+                                <div class="np-asoc-card is-<?= esc($np->estado) ?>">
+                                    <div class="top">
+                                        <strong class="text-primary"><?= esc($np->numero) ?></strong>
+                                        <?= $npBadge($np->estado) ?>
+                                    </div>
+                                    <div class="cli"><?= esc($np->cliente_nombre) ?></div>
+                                    <div class="bot">
+                                        <span class="meta"><?= esc(ucfirst(str_replace('_', ' ', $np->tipo_documento))) ?> · <?= date('d/m/Y', strtotime($np->created_at)) ?></span>
+                                        <span class="tot">$<?= number_format($np->total, 2) ?></span>
+                                    </div>
+                                </div>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <!-- Escritorio: tabla -->
+                    <div class="table-responsive d-none d-md-block">
+                        <table class="table table-sm table-hover mb-0 np-asoc-table" style="font-size:.9rem;">
                             <thead class="thead-light">
                                 <tr>
                                     <th>NP</th>
                                     <th>Cliente</th>
                                     <th>Documento</th>
-                                    <th class="text-end">Total</th>
+                                    <th class="text-right">Total</th>
                                     <th class="text-center">Estado</th>
                                     <th class="text-center">Fecha</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php foreach ($notasPedido as $np): ?>
-                                    <?php $esPendiente = $np->estado === 'pendiente'; ?>
-                                    <tr class="<?= $esPendiente ? '' : 'text-muted' ?>">
-                                        <td>
-                                            <a href="<?= base_url('pedidos/' . $np->id) ?>" target="_blank">
-                                                <strong><?= esc($np->numero) ?></strong>
-                                            </a>
-                                        </td>
+                                    <tr class="is-<?= esc($np->estado) ?> <?= $np->estado === 'pendiente' ? '' : 'text-muted' ?>">
+                                        <td><a href="<?= base_url('pedidos/' . $np->id) ?>" target="_blank"><strong><?= esc($np->numero) ?></strong></a></td>
                                         <td><?= esc($np->cliente_nombre) ?></td>
                                         <td><?= esc(ucfirst(str_replace('_', ' ', $np->tipo_documento))) ?></td>
-                                        <td class="text-end">$<?= number_format($np->total, 2) ?></td>
-                                        <td class="text-center">
-                                            <?php if ($np->estado === 'pendiente'): ?>
-                                                <span class="badge badge-warning text-dark">Pendiente</span>
-                                            <?php elseif ($np->estado === 'facturada'): ?>
-                                                <span class="badge badge-success">Facturada</span>
-                                            <?php else: ?>
-                                                <span class="badge badge-secondary"><?= esc(ucfirst($np->estado)) ?></span>
-                                            <?php endif; ?>
-                                        </td>
+                                        <td class="text-right font-weight-bold">$<?= number_format($np->total, 2) ?></td>
+                                        <td class="text-center"><?= $npBadge($np->estado) ?></td>
                                         <td class="text-center"><?= date('d/m/Y', strtotime($np->created_at)) ?></td>
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>
                         </table>
+                    </div>
+
+                    <div class="np-asoc-resumen">
+                        <span>Total notas (sin anuladas): <strong>$<?= number_format($npTotalAll, 2) ?></strong></span>
+                        <span>Pendiente de facturar: <strong class="<?= $npTotalVivas > 0 ? 'text-warning' : 'text-success' ?>">$<?= number_format($npTotalVivas, 2) ?></strong></span>
                     </div>
                 <?php endif; ?>
 
