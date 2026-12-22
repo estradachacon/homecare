@@ -5,19 +5,32 @@
     <meta charset="UTF-8">
     <title>Iniciar sesión</title>
     <meta name="description" content="The small framework with powerful features">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
     <link rel="shortcut icon" type="image/png" href="/favicon.ico">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <style>
+        html {
+            -webkit-text-size-adjust: 100%;
+            text-size-adjust: 100%;
+        }
+
         body {
             min-height: 100vh;
+            min-height: 100dvh;
             background: linear-gradient(135deg, #a3c9f17d, #023974);
+            background-attachment: fixed;
             display: flex;
-            align-items: center;
-            justify-content: center;
+            padding: .75rem;
+            padding-left: max(.75rem, env(safe-area-inset-left));
+            padding-right: max(.75rem, env(safe-area-inset-right));
+            padding-bottom: max(.75rem, env(safe-area-inset-bottom));
+        }
+
+        header {
+            margin: auto;
         }
 
         header,
@@ -120,6 +133,91 @@
         @keyframes spin {
             to {
                 transform: rotate(360deg);
+            }
+        }
+
+        /* ===== Móvil / pantalla ampliada ===== */
+        /* El logo se reduce según el espacio disponible */
+        header img {
+            max-height: clamp(70px, 20vh, 200px) !important;
+            max-width: min(260px, 70vw) !important;
+        }
+
+        /* 16px evita el zoom automático de iOS; áreas táctiles amplias */
+        .login-card .form-control,
+        .login-card .input-group-text,
+        .login-card .btn {
+            font-size: 1rem;
+        }
+
+        .login-card .form-control {
+            min-height: 50px;
+            min-width: 0;
+        }
+
+        .login-card .input-group-text,
+        #togglePassword {
+            min-width: 48px;
+            justify-content: center;
+        }
+
+        .login-card .form-check-input {
+            width: 1.3em;
+            height: 1.3em;
+        }
+
+        .login-card .btn-primary {
+            min-height: 52px;
+            border-radius: .8rem;
+        }
+
+        .login-card .alert,
+        .login-card label {
+            overflow-wrap: anywhere;
+        }
+
+        #forgotPasswordLink {
+            display: inline-block;
+            padding: .6rem .5rem;
+        }
+
+        /* Pantallas angostas (o con la vista ampliada) */
+        @media (max-width: 400px) {
+            body {
+                padding: .4rem;
+            }
+
+            .login-card .card-body {
+                padding: 1rem !important;
+            }
+
+            .login-card .card-header h5 {
+                font-size: 1.05rem;
+            }
+
+            header .mb-4 {
+                margin-bottom: .75rem !important;
+            }
+        }
+
+        /* Poca altura: horizontal o con el teclado abierto */
+        @media (max-height: 560px) {
+            header img {
+                max-height: 60px !important;
+            }
+
+            header .mb-4 {
+                margin-bottom: .5rem !important;
+            }
+
+            .login-card .card-body {
+                padding-top: .75rem !important;
+                padding-bottom: .75rem !important;
+            }
+
+            .login-card + p,
+            .login-card > p {
+                display: none;
             }
         }
     </style>

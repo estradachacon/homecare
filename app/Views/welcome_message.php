@@ -15,20 +15,21 @@
 
                 <!-- Usuario -->
                 <div class="mb-3">
-                    <label class="form-label">Correo electrónico o usuario</label>
+                    <label class="form-label" for="username">Correo electrónico o usuario</label>
                     <div class="input-group">
                         <span class="input-group-text"><i class="fas fa-user"></i></span>
-                        <input type="text" class="form-control" name="username" required autocomplete="username">
+                        <input type="text" class="form-control" id="username" name="username" required autocomplete="username"
+                            autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" enterkeyhint="next">
                     </div>
                 </div>
 
                 <!-- Contraseña -->
                 <div class="mb-3">
-                    <label class="form-label">Contraseña</label>
+                    <label class="form-label" for="password">Contraseña</label>
                     <div class="input-group">
                         <span class="input-group-text"><i class="fas fa-lock"></i></span>
-                        <input type="password" class="form-control" id="password" name="password" required autocomplete="current-password">
-                        <button class="btn btn-outline-secondary" type="button" id="togglePassword">
+                        <input type="password" class="form-control" id="password" name="password" required autocomplete="current-password" enterkeyhint="go">
+                        <button class="btn btn-outline-secondary" type="button" id="togglePassword" aria-label="Mostrar u ocultar contraseña">
                             <i class="fas fa-eye"></i>
                         </button>
                     </div>
