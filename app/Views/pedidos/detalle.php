@@ -54,6 +54,26 @@ if (!function_exists('_nlUnidades')) {
     .badge-estado-pendiente  { background:#ffc107; color:#000; }
     .badge-estado-facturada  { background:#28a745; color:#fff; }
     .badge-estado-anulada    { background:#dc3545; color:#fff; }
+
+    .tbl-nice { border-collapse: separate; border-spacing: 0; width: 100%; border: 1px solid #e3e6ea; border-radius: .6rem; overflow: hidden; }
+    .tbl-nice thead th { background: #343a40; color: #fff; font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; padding: .55rem .7rem; border: 0; white-space: nowrap; }
+    .tbl-nice tbody td { padding: .5rem .7rem; border: 0; border-top: 1px solid #eef0f2; vertical-align: middle; }
+    .tbl-nice tbody tr:nth-child(even) { background: #f8f9fb; }
+    .tbl-nice tbody tr:hover { background: #eef4ff; }
+    .tbl-nice tfoot td { padding: .45rem .7rem; border: 0; border-top: 1px solid #e3e6ea; background: #fff; }
+    .tbl-nice tfoot tr.tot td { background: #e8f0ff; font-size: 1.1rem; font-weight: 700; color: #0d6efd; }
+    .tbl-nice .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+    .pm-card { background: #fff; border: 1px solid #e3e6ea; border-left: 4px solid #17a2b8; border-radius: .6rem; padding: .6rem .8rem; margin-bottom: .5rem; }
+    .pm-card .code { font-size: .75rem; color: #6c757d; font-weight: 600; }
+    .pm-card .name { font-weight: 600; line-height: 1.2; margin: .1rem 0 .35rem; }
+    .pm-card .nums { display: flex; justify-content: space-between; align-items: flex-end; font-size: .85rem; color: #495057; }
+    .pm-card .sub { font-size: 1.1rem; font-weight: 700; color: #0d6efd; }
+    .pm-card.lote { border-left-color: #6f42c1; }
+    .pm-totales { background: #f1f5fb; border-radius: .6rem; padding: .6rem .9rem; }
+    .pm-totales > div { display: flex; justify-content: space-between; padding: .1rem 0; }
+    .pm-totales .grand { border-top: 1px solid #cfd8e6; margin-top: .3rem; padding-top: .4rem; font-weight: 700; font-size: 1.25rem; color: #0d6efd; }
+    .pm-son { font-size: .78rem; font-style: italic; color: #6c757d; margin-top: .4rem; }
 </style>
 
 <div class="row">
@@ -217,45 +237,70 @@ if (!function_exists('_nlUnidades')) {
                 <?php endif; ?>
 
                 <!-- Tabla de productos -->
-                <h6 class="text-muted mb-2">Productos</h6>
-                <div class="table-responsive">
-                    <table class="table table-bordered table-sm">
-                        <thead class="table-light">
+                <h6 class="text-muted mb-2"><i class="fa-solid fa-box-open mr-1"></i> Productos
+                    <span class="badge badge-secondary ml-1"><?= count($detalles) ?></span></h6>
+
+                <!-- Móvil -->
+                <div class="d-md-none">
+                    <?php foreach ($detalles as $d): ?>
+                        <div class="pm-card">
+                            <div class="code"><?= esc($d->producto_codigo) ?></div>
+                            <div class="name"><?= esc($d->producto_nombre) ?></div>
+                            <div class="nums">
+                                <span><strong><?= number_format($d->cantidad, 2) ?></strong> × $<?= number_format($d->precio_unitario, 2) ?></span>
+                                <span class="sub">$<?= number_format($d->subtotal, 2) ?></span>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                    <div class="pm-totales">
+                        <div><span>Subtotal</span><span>$<?= number_format($pedido->subtotal, 2) ?></span></div>
+                        <?php if ($pedido->iva > 0): ?>
+                            <div><span>IVA (13%)</span><span>$<?= number_format($pedido->iva, 2) ?></span></div>
+                        <?php endif; ?>
+                        <div class="grand"><span>Total</span><span>$<?= number_format($pedido->total, 2) ?></span></div>
+                    </div>
+                    <div class="pm-son"><strong>Son:</strong> <?= numero_a_letras((float)$pedido->total) ?></div>
+                </div>
+
+                <!-- Escritorio -->
+                <div class="table-responsive d-none d-md-block">
+                    <table class="tbl-nice">
+                        <thead>
                             <tr>
-                                <th>#</th>
+                                <th style="width:50px">#</th>
                                 <th>Código</th>
                                 <th>Descripción</th>
-                                <th class="text-end">Cantidad</th>
-                                <th class="text-end">Precio Unit.</th>
-                                <th class="text-end">Subtotal</th>
+                                <th class="num">Cantidad</th>
+                                <th class="num">Precio Unit.</th>
+                                <th class="num">Subtotal</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($detalles as $i => $d): ?>
                                 <tr>
-                                    <td><?= $i + 1 ?></td>
-                                    <td><?= esc($d->producto_codigo) ?></td>
+                                    <td class="text-muted"><?= $i + 1 ?></td>
+                                    <td><code><?= esc($d->producto_codigo) ?></code></td>
                                     <td><?= esc($d->producto_nombre) ?></td>
-                                    <td class="text-end"><?= number_format($d->cantidad, 2) ?></td>
-                                    <td class="text-end">$<?= number_format($d->precio_unitario, 2) ?></td>
-                                    <td class="text-end">$<?= number_format($d->subtotal, 2) ?></td>
+                                    <td class="num"><?= number_format($d->cantidad, 2) ?></td>
+                                    <td class="num">$<?= number_format($d->precio_unitario, 2) ?></td>
+                                    <td class="num font-weight-bold">$<?= number_format($d->subtotal, 2) ?></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>
                         <tfoot>
                             <tr>
-                                <td colspan="5" class="text-end fw-bold">Subtotal:</td>
-                                <td class="text-end fw-bold">$<?= number_format($pedido->subtotal, 2) ?></td>
+                                <td colspan="5" class="num">Subtotal:</td>
+                                <td class="num font-weight-bold">$<?= number_format($pedido->subtotal, 2) ?></td>
                             </tr>
                             <?php if ($pedido->iva > 0): ?>
                                 <tr>
-                                    <td colspan="5" class="text-end fw-bold">IVA (13%):</td>
-                                    <td class="text-end fw-bold">$<?= number_format($pedido->iva, 2) ?></td>
+                                    <td colspan="5" class="num">IVA (13%):</td>
+                                    <td class="num font-weight-bold">$<?= number_format($pedido->iva, 2) ?></td>
                                 </tr>
                             <?php endif; ?>
-                            <tr class="table-primary">
-                                <td colspan="5" class="text-end fw-bold">Total:</td>
-                                <td class="text-end fw-bold">$<?= number_format($pedido->total, 2) ?></td>
+                            <tr class="tot">
+                                <td colspan="5" class="num">Total:</td>
+                                <td class="num">$<?= number_format($pedido->total, 2) ?></td>
                             </tr>
                             <tr>
                                 <td colspan="6" class="text-muted small" style="font-style:italic;">
@@ -265,36 +310,51 @@ if (!function_exists('_nlUnidades')) {
                         </tfoot>
                     </table>
                 </div>
-
                 <!-- Lotes de NE asociada -->
                 <?php if (!empty($lotesNE)): ?>
                 <h6 class="text-muted mt-4 mb-2">
                     <i class="fa-solid fa-tags mr-1"></i> Lotes de la Nota de Envío
                 </h6>
-                <div class="table-responsive mb-3">
-                    <table class="table table-bordered table-sm" style="font-size:.82rem;">
-                        <thead class="thead-light">
+                <!-- Móvil -->
+                <div class="d-md-none mb-3">
+                    <?php foreach ($lotesNE as $l): $venc = vencimiento_lote_info($l->fecha_vencimiento); ?>
+                        <div class="pm-card lote">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="badge badge-secondary"><?= esc($l->ne_numero) ?></span>
+                                <span class="code"><?= esc($l->producto_codigo) ?></span>
+                            </div>
+                            <div class="name mt-1"><?= esc($l->producto_nombre) ?></div>
+                            <div class="nums">
+                                <span>Lote <strong><?= esc($l->numero_lote) ?></strong><br>
+                                    <small class="<?= $venc['clase'] ?>"><?= esc($venc['texto']) ?></small></span>
+                                <span class="sub" style="color:#6f42c1;"><?= number_format((float)$l->cantidad, 2) ?></span>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+
+                <!-- Escritorio -->
+                <div class="table-responsive mb-3 d-none d-md-block">
+                    <table class="tbl-nice">
+                        <thead>
                             <tr>
                                 <th>NE</th>
                                 <th>Código</th>
                                 <th>Producto</th>
                                 <th>Lote</th>
                                 <th>Vencimiento</th>
-                                <th class="text-end">Cantidad</th>
+                                <th class="num">Cantidad</th>
                             </tr>
                         </thead>
                         <tbody>
-                        <?php foreach ($lotesNE as $l): ?>
+                        <?php foreach ($lotesNE as $l): $venc = vencimiento_lote_info($l->fecha_vencimiento); ?>
                             <tr>
                                 <td><span class="badge badge-secondary"><?= esc($l->ne_numero) ?></span></td>
                                 <td><code><?= esc($l->producto_codigo) ?></code></td>
                                 <td><?= esc($l->producto_nombre) ?></td>
                                 <td><strong><?= esc($l->numero_lote) ?></strong></td>
-                                <td>
-                                    <?php $venc = vencimiento_lote_info($l->fecha_vencimiento); ?>
-                                    <span class="<?= $venc['clase'] ?>"><?= esc($venc['texto']) ?></span>
-                                </td>
-                                <td class="text-end"><?= number_format((float)$l->cantidad, 2) ?></td>
+                                <td><span class="<?= $venc['clase'] ?>"><?= esc($venc['texto']) ?></span></td>
+                                <td class="num font-weight-bold"><?= number_format((float)$l->cantidad, 2) ?></td>
                             </tr>
                         <?php endforeach; ?>
                         </tbody>
