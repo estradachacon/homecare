@@ -320,6 +320,7 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {    // Grupo del Da
     $routes->post('consignaciones/guardar-emergencia',           'ConsignacionesController::guardarEmergencia');
     $routes->get('consignaciones/(:num)',                        'ConsignacionesController::show/$1');
     $routes->get('consignaciones/(:num)/imprimir',               'ConsignacionesController::imprimir/$1');
+    $routes->get('consignaciones/(:num)/resumen',                'ConsignacionesController::resumen/$1');
     $routes->get('consignaciones/(:num)/cerrar',                 'ConsignacionesController::cerrar/$1');
     $routes->post('consignaciones/(:num)/procesar-cierre',       'ConsignacionesController::procesarCierre/$1');
     $routes->post('consignaciones/cierre-detalle/(:num)/foto',   'ConsignacionesController::resubirFotoDevolucion/$1');

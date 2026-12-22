@@ -462,6 +462,34 @@ class ConsignacionesController extends BaseController
     }
 
     // ─────────────────────────────────────────────
+    //  VISTA COMPLETA EN UNA PANTALLA (móvil, sin scroll)
+    // ─────────────────────────────────────────────
+
+    public function resumen(int $id)
+    {
+        $chk = requerirPermiso('ver_consignaciones');
+        if ($chk !== true) return $chk;
+
+        $consignacion = (new ConsignacionHeadModel())->getConVendedor($id);
+        if (!$consignacion) {
+            return redirect()->to('/consignaciones')->with('error', 'Nota no encontrada.');
+        }
+
+        $detalles = (new ConsignacionDetalleModel())->getPorConsignacion($id);
+        $lotes    = [];
+        $loteModel = new ConsignacionDetalleLoteModel();
+        foreach ($detalles as $d) {
+            $lotes[$d->id] = $loteModel->getPorDetalle($d->id);
+        }
+
+        return view('consignaciones/resumen', [
+            'consignacion' => $consignacion,
+            'detalles'     => $detalles,
+            'lotes'        => $lotes,
+        ]);
+    }
+
+    // ─────────────────────────────────────────────
     //  VISTA IMPRIMIBLE
     // ─────────────────────────────────────────────
 

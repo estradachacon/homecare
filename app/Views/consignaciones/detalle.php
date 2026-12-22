@@ -75,6 +75,30 @@
     .lote-chip span {
         display: block;
     }
+
+    /* ---------- Móvil ---------- */
+    .cm-card { background: #fff; border: 1px solid #e3e6ea; border-left: 4px solid #17a2b8; border-radius: .6rem; padding: .7rem .8rem; margin-bottom: .6rem; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+    .cm-code { font-size: .75rem; color: #6c757d; font-weight: 600; }
+    .cm-name { font-weight: 600; line-height: 1.2; margin: .1rem 0 .4rem; }
+    .cm-nums { display: flex; justify-content: space-between; align-items: flex-end; gap: .5rem; font-size: .85rem; color: #495057; }
+    .cm-sub { font-size: 1.15rem; font-weight: 700; color: #0d6efd; }
+    .cm-lotes { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .45rem; }
+    .cm-lote { border: 1px solid #dee2e6; background: #f8f9fa; border-radius: .4rem; padding: .15rem .45rem; font-size: .72rem; }
+    .cm-extra { margin-top: .5rem; padding-top: .45rem; border-top: 1px dashed #dee2e6; font-size: .8rem; }
+    .cm-total { display: flex; justify-content: space-between; align-items: center; background: #eef4ff; border-radius: .6rem; padding: .7rem .9rem; font-weight: 700; }
+    .cm-total span:last-child { font-size: 1.3rem; color: #0d6efd; }
+    .cm-info { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem .8rem; }
+    .cm-info p { margin: 0; }
+    @media (max-width: 767.98px) {
+        .content-wrapper, .card-body { padding-left: .6rem !important; padding-right: .6rem !important; }
+        .card-header .btn { flex: 1 1 auto; }
+        .cm-head-actions { width: 100%; margin-top: .6rem; }
+        .cm-head-actions .d-flex { justify-content: stretch !important; }
+        .cm-head-actions .btn { margin: 0 .25rem .35rem 0 !important; }
+        .cm-aprob .btn { width: 100%; margin: 0 0 .35rem 0 !important; }
+        .cm-aprob { flex-direction: column; }
+        .cm-aprob .badge { white-space: normal; text-align: left; margin: 0 0 .35rem 0 !important; }
+    }
 </style>
 <div class="row">
     <div class="col-md-12">
@@ -133,7 +157,7 @@
                             $bloqueadoPorAprobacion = ($apEst === 'aprobada') && !tienePermiso('editar_lotes_consignacion_aprobada');
                             $puedeEditarLotes       = $puedeGestionarLotes && !empty($consignacion->lotes_autorizados_por) && !$bloqueadoPorAprobacion;
                         ?>
-                        <div class="d-flex gap-2 mb-1">
+                        <div class="d-flex gap-2 mb-1 cm-aprob">
                             <?php if ($consignacion->estado === 'abierta' && tienePermiso('aprobar_consignaciones')): ?>
                                 <?php if ($apEst !== 'aprobada'): ?>
                                     <button class="btn btn-sm btn-success mr-1" id="btnAprobar">
@@ -163,8 +187,11 @@
                         </div>
                     </div>
 
-                    <div class="text-right">
+                    <div class="text-right cm-head-actions">
                         <div class="mb-2">
+                            <a href="<?= base_url('consignaciones/' . $consignacion->id . '/resumen') ?>" class="btn btn-primary btn-sm d-md-none">
+                                <i class="fa-solid fa-expand mr-1"></i> Vista completa
+                            </a>
                             <a href="<?= base_url('consignaciones/' . $consignacion->id . '/imprimir') ?>" target="_blank" class="btn btn-outline-secondary btn-sm">
                                 <i class="fa-solid fa-print mr-1"></i> Imprimir
                             </a>
@@ -207,21 +234,21 @@
 
                 <!-- Info principal -->
                 <div class="row mb-3">
-                    <div class="col-md-3">
+                    <div class="col-6 col-md-3">
                         <p class="mb-1 text-muted small">Vendedor / Representante</p>
                         <p class="font-weight-bold"><?= esc($consignacion->vendedor_nombre) ?></p>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-6 col-md-3">
                         <p class="mb-1 text-muted small">Paciente</p>
                         <p class="font-weight-bold">
                             <?= esc($consignacion->paciente_nombre ?? $consignacion->nombre ?: '—') ?>
                         </p>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-6 col-md-3">
                         <p class="mb-1 text-muted small">Fecha</p>
                         <p class="font-weight-bold"><?= date('d/m/Y', strtotime($consignacion->fecha)) ?></p>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-6 col-md-3">
                         <p class="mb-1 text-muted small">Hora</p>
                         <p class="font-weight-bold"><?= $consignacion->hora ? substr($consignacion->hora, 0, 5) : '—' ?></p>
                     </div>
@@ -257,7 +284,7 @@
 
                 <!-- Tabla productos -->
                 <h6>Productos consignados</h6>
-                <div class="table-responsive mb-3">
+                <div class="table-responsive mb-3 d-none d-md-block">
                     <table class="table table-bordered table-sm table-productos-compacta">
                         <thead class="thead-light">
                             <tr>
@@ -485,6 +512,65 @@
                     </table>
                 </div>
 
+                <!-- Productos (móvil) -->
+                <div class="d-md-none mb-3">
+                    <?php foreach ($detalles as $d):
+                        $lotesM = $lotesPorDetalle[$d->id] ?? [];
+                        $cdM    = $mapCierreDetalle[$d->id] ?? null;
+                    ?>
+                        <div class="cm-card">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div class="cm-code"><?= esc($d->producto_codigo) ?></div>
+                                <?php if ($consignacion->estado === 'abierta' && $puedeEditarLotes): ?>
+                                    <button class="btn btn-xs btn-outline-primary btn-lotes"
+                                        data-id="<?= $d->id ?>" data-producto-id="<?= $d->producto_id ?>"
+                                        data-nombre="<?= esc($d->producto_nombre) ?>" data-cantidad="<?= $d->cantidad ?>">
+                                        <i class="fa-solid fa-pen-to-square mr-1"></i>Lotes
+                                    </button>
+                                <?php elseif ($consignacion->estado === 'abierta'): ?>
+                                    <span class="text-muted small"><i class="fa-solid fa-lock"></i></span>
+                                <?php endif; ?>
+                            </div>
+                            <div class="cm-name"><?= esc($d->producto_nombre) ?></div>
+                            <div class="cm-nums">
+                                <div>
+                                    <strong><?= number_format($d->cantidad, 2) ?></strong> × $<?= number_format($d->precio_unitario, 2) ?>
+                                </div>
+                                <div class="cm-sub">$<?= number_format($d->subtotal, 2) ?></div>
+                            </div>
+
+                            <?php if (!empty($lotesM)): ?>
+                                <div class="cm-lotes">
+                                    <?php foreach ($lotesM as $lote): ?>
+                                        <span class="cm-lote">
+                                            <strong><?= esc($lote->numero_lote) ?></strong>
+                                            · <?= number_format($lote->cantidad, 2) ?>
+                                            <?php if (!empty($lote->fecha_vencimiento)): ?> · vence <?= esc($lote->fecha_vencimiento) ?><?php endif; ?>
+                                        </span>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
+
+                            <?php if ($cdM && ($cdM->cantidad_facturada > 0 || $cdM->cantidad_devuelta > 0 || $cdM->cantidad_stock_vendedor > 0 || ($cdM->cantidad_facturada_externa ?? 0) > 0 || !empty($facturasPorDetalle[$d->id]))): ?>
+                                <div class="cm-extra">
+                                    <?php if ($cdM->cantidad_facturada > 0): ?><span class="badge badge-success">Facturado: <?= number_format($cdM->cantidad_facturada, 2) ?></span><?php endif; ?>
+                                    <?php if ($cdM->cantidad_devuelta > 0): ?><span class="badge badge-warning">Devuelto: <?= number_format($cdM->cantidad_devuelta, 2) ?></span><?php endif; ?>
+                                    <?php if ($cdM->cantidad_stock_vendedor > 0): ?><span class="badge badge-info">Stock vendedor: <?= number_format($cdM->cantidad_stock_vendedor, 2) ?></span><?php endif; ?>
+                                    <?php if (($cdM->cantidad_facturada_externa ?? 0) > 0): ?><span class="badge badge-secondary">Externa: <?= number_format($cdM->cantidad_facturada_externa, 2) ?></span><?php endif; ?>
+                                    <?php foreach (($facturasPorDetalle[$d->id] ?? []) as $f): ?>
+                                        <span class="badge badge-light border"><?= esc($f->numero_control) ?></span>
+                                    <?php endforeach; ?>
+                                    <?php if (!empty($cdM->doc_devolucion)): ?><div class="mt-1"><strong>Doc devolución:</strong> <?= esc($cdM->doc_devolucion) ?></div><?php endif; ?>
+                                    <?php if (!empty($cdM->comentario_devolucion)): ?><div><strong>Comentario:</strong> <?= esc($cdM->comentario_devolucion) ?></div><?php endif; ?>
+                                    <?php if (!empty($cdM->foto_devolucion)): ?>
+                                        <img src="<?= base_url('upload/devoluciones/' . $cdM->foto_devolucion) ?>" class="foto-devolucion-thumb mt-1" style="max-height:70px;border-radius:5px;" loading="lazy" onerror="this.remove()">
+                                    <?php endif; ?>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    <?php endforeach; ?>
+                    <div class="cm-total"><span>Subtotal total</span><span>$<?= number_format($consignacion->subtotal, 2) ?></span></div>
+                </div>
                 <?php if ($consignacion->observaciones): ?>
                     <div class="border rounded p-2 bg-light">
                         <small class="text-muted">Observaciones:</small>
