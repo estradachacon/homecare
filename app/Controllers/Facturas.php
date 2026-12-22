@@ -510,6 +510,37 @@ class Facturas extends BaseController
                     if (!$clienteId && $cliente) {
                         $clienteId = $cliente->id;
                     }
+                } elseif (!empty(trim((string)($receptor['nombre'] ?? '')))) {
+
+                    // Receptor sin número de documento ni NRC (p.ej. consumidor final
+                    // extranjero): se asocia por nombre exacto; si no existe, se crea.
+                    $nombreRec = trim(preg_replace('/\s+/', ' ', (string)$receptor['nombre']));
+
+                    $cliente = $clienteModel
+                        ->where('LOWER(TRIM(nombre))', mb_strtolower($nombreRec))
+                        ->first();
+
+                    if ($cliente) {
+                        $clienteId = $cliente->id;
+                        $clienteModel->update($clienteId, [
+                            'telefono'       => $receptor['telefono'] ?? $cliente->telefono,
+                            'correo'         => $receptor['correo'] ?? $cliente->correo,
+                        ]);
+                    } else {
+                        $clienteId = $clienteModel->insert([
+                            'tipo_documento'   => ClienteModel::normalizarTipoDocumento($receptor['tipoDocumento'] ?? null),
+                            'numero_documento' => null,
+                            'nrc'              => $nrc,
+                            'cod_actividad'    => $receptor['codActividad'] ?? null,
+                            'desc_actividad'   => $receptor['descActividad'] ?? null,
+                            'nombre'           => $nombreRec,
+                            'telefono'         => $receptor['telefono'] ?? null,
+                            'correo'           => $receptor['correo'] ?? null,
+                            'departamento'     => $receptor['direccion']['departamento'] ?? null,
+                            'municipio'        => $receptor['direccion']['municipio'] ?? null,
+                            'direccion'        => $receptor['direccion']['complemento'] ?? null,
+                        ]);
+                    }
                 }
             }
 
