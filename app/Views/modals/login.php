@@ -1,13 +1,13 @@
 <!-- Modal de Login -->
 <div class="modal fade" id="loginModal" tabindex="-1" aria-labelledby="loginModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
+    <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
+        <div class="modal-content login-sheet">
             <div class="modal-header bg-primary text-white">
                 <h5 class="modal-title" id="loginModalLabel">Iniciar Sesión</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
                     aria-label="Cerrar"></button>
             </div>
-            <div class="modal-body">
+            <div class="modal-body login-body">
                 <form id="loginForm" action="<?= base_url('/login') ?>" method="POST">
 
                     <!-- Email/Usuario -->
@@ -16,7 +16,8 @@
                         <div class="input-group">
                             <span class="input-group-text"><i class="fas fa-user"></i></span>
                             <input type="text" class="form-control" id="username" name="username" required
-                                autocomplete="username">
+                                autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"
+                                inputmode="email" enterkeyhint="next" placeholder="Correo o usuario">
                         </div>
                     </div>
 
@@ -26,8 +27,8 @@
                         <div class="input-group">
                             <span class="input-group-text"><i class="fas fa-lock"></i></span>
                             <input type="password" class="form-control" id="password" name="password" required
-                                autocomplete="current-password">
-                            <button class="btn btn-outline-secondary" type="button" id="togglePassword">
+                                autocomplete="current-password" enterkeyhint="go" placeholder="Contraseña">
+                            <button class="btn btn-outline-secondary" type="button" id="togglePassword" aria-label="Mostrar u ocultar contraseña">
                                 <i class="fas fa-eye"></i>
                             </button>
                         </div>
@@ -45,10 +46,10 @@
 
                     <!-- Botones -->
                     <div class="d-grid gap-2">
-                        <button type="submit" class="btn btn-primary">
+                        <button type="submit" class="btn btn-primary btn-lg" id="loginSubmit">
                             <i class="fas fa-sign-in-alt me-2"></i>Iniciar Sesión
                         </button>
-                        <a href="#" class="text-sm text-primary" data-bs-toggle="modal" data-bs-target="#resetModal">
+                        <a href="#" class="text-primary text-center py-2" data-bs-toggle="modal" data-bs-target="#resetModal">
                             ¿Olvidaste tu contraseña?
                         </a>
 
@@ -80,6 +81,11 @@
             e.preventDefault();
 
             const formData = new FormData(this);
+            const submitBtn = document.querySelector('#loginSubmit');
+            const submitHtml = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Entrando…';
+            const restoreBtn = () => { submitBtn.disabled = false; submitBtn.innerHTML = submitHtml; };
 
             fetch(this.action, {
                     method: 'POST',
@@ -116,6 +122,8 @@
                     } else {
                         errorDiv.textContent = data.message || 'Error al iniciar sesión';
                         errorDiv.classList.remove('d-none');
+                        restoreBtn();
+                        password.select();
                     }
                 })
                 .catch(error => {
@@ -123,6 +131,7 @@
                     const errorDiv = document.querySelector('#loginError');
                     errorDiv.textContent = 'Error de conexión';
                     errorDiv.classList.remove('d-none');
+                    restoreBtn();
                 });
         });
     });
@@ -196,6 +205,62 @@
     .alert {
         margin-bottom: 1rem;
         border-radius: 8px;
+    }
+
+    /* ===== Móvil ===== */
+    /* 16px evita el zoom automático de iOS al enfocar un campo */
+    .login-body .form-control,
+    .login-body .input-group-text,
+    .login-body .btn {
+        font-size: 1rem;
+    }
+
+    .login-body .form-control {
+        min-height: 50px;
+    }
+
+    .login-body .input-group-text,
+    #togglePassword {
+        min-width: 48px;
+        justify-content: center;
+    }
+
+    .login-body .form-check-input {
+        width: 1.3em;
+        height: 1.3em;
+        margin-top: .1em;
+    }
+
+    .login-body .form-check-label {
+        padding-left: .25rem;
+    }
+
+    @media (max-width: 575.98px) {
+        .login-sheet {
+            border-radius: 0;
+            box-shadow: none;
+        }
+
+        .login-sheet .modal-header {
+            padding: 1.1rem 1rem;
+            padding-top: calc(1.1rem + env(safe-area-inset-top));
+        }
+
+        .login-sheet .modal-title {
+            font-size: 1.35rem;
+        }
+
+        .login-body {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 1.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom));
+        }
+
+        .login-body .btn-lg {
+            min-height: 54px;
+            border-radius: .85rem;
+        }
     }
 
     /* Personalización del backdrop del modal */
