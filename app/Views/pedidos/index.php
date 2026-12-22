@@ -1,6 +1,25 @@
 <?= $this->extend('Layouts/mainbody') ?>
 <?= $this->section('content') ?>
 
+<style>
+    .np-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem; }
+    .np-card { background: #fff; border: 1px solid #e3e6ea; border-left: 5px solid #adb5bd; border-radius: .75rem;
+        padding: .9rem 1rem; box-shadow: 0 1px 4px rgba(0, 0, 0, .06); display: flex; flex-direction: column; gap: .4rem; min-width: 0; transition: box-shadow .15s, transform .15s; }
+    .np-card:hover { box-shadow: 0 4px 14px rgba(0, 0, 0, .12); transform: translateY(-1px); }
+    .np-pendiente { border-left-color: #ffc107; }
+    .np-facturada { border-left-color: #28a745; }
+    .np-anulada { border-left-color: #dc3545; opacity: .8; }
+    .np-anulada .np-total, .np-anulada .np-num { text-decoration: line-through; }
+    .np-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+    .np-num { font-weight: 700; font-size: 1.05rem; }
+    .np-client { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .np-meta, .np-date { font-size: .82rem; color: #6c757d; }
+    .np-tags { display: flex; flex-wrap: wrap; gap: .3rem; }
+    .np-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: .5rem; margin-top: auto; padding-top: .6rem; border-top: 1px dashed #dee2e6; }
+    .np-total { font-size: 1.35rem; font-weight: 700; line-height: 1.1; }
+    .np-actions { display: flex; gap: .3rem; flex-shrink: 0; }
+    @media (max-width: 575.98px) { .np-grid { grid-template-columns: 1fr; } }
+</style>
 <div class="row">
     <div class="col-md-12">
 
@@ -35,6 +54,7 @@
                             <input type="text" name="q" value="<?= esc($filtros['q'] ?? '') ?>"
                                 class="form-control form-control-sm" placeholder="Buscar número o cliente...">
                         </div>
+                        <?php if (!empty($puede_ver_todos)): ?>
                         <div class="col-md-2">
                             <select name="vendedor_id" class="form-control form-control-sm">
                                 <option value="">Todos los vendedores</option>
@@ -45,6 +65,7 @@
                                 <?php endforeach; ?>
                             </select>
                         </div>
+                        <?php endif; ?>
                         <div class="col-md-2">
                             <select name="estado" class="form-control form-control-sm">
                                 <option value="">Todos los estados</option>
@@ -78,102 +99,69 @@
                     </div>
                 </form>
 
-                <div class="table-responsive">
-                    <table class="table table-bordered table-hover table-sm">
-                        <thead class="table-dark">
-                            <tr>
-                                <th>#</th>
-                                <th>Número</th>
-                                <th>Cliente</th>
-                                <th>Vendedor</th>
-                                <th>Documento</th>
-                                <th>Pago</th>
-                                <th class="text-end">Total</th>
-                                <th class="text-center">Estado</th>
-                                <th class="text-center">Fecha</th>
-                                <th class="text-center">Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php if (empty($pedidos)): ?>
-                                <tr>
-                                    <td colspan="10" class="text-center text-muted py-4">No hay notas de pedido registradas.</td>
-                                </tr>
-                            <?php else: ?>
-                                <?php foreach ($pedidos as $p): ?>
-                                    <tr>
-                                        <td><?= $p->id ?></td>
-                                        <td>
-                                            <a href="<?= base_url('pedidos/' . $p->id) ?>">
-                                                <strong><?= esc($p->numero) ?></strong>
-                                            </a>
-                                        </td>
-                                        <td><?= esc($p->cliente_nombre) ?></td>
-                                        <td><?= esc($p->vendedor_nombre) ?></td>
-                                        <td>
-                                            <?php
-                                            $labels = [
-                                                'factura'        => '<span class="badge badge-info">Factura</span>',
-                                                'credito_fiscal' => '<span class="badge badge-warning">Créd. Fiscal</span>',
-                                                'nota_remision'  => '<span class="badge badge-secondary">Nota Rem.</span>',
-                                            ];
-                                            echo $labels[$p->tipo_documento] ?? esc($p->tipo_documento);
-                                            ?>
-                                        </td>
-                                        <td>
-                                            <?php if ($p->tipo_pago === 'credito'): ?>
-                                                <span class="badge badge-primary"><?= $p->dias_credito ?>d</span>
-                                            <?php else: ?>
-                                                <span class="badge badge-light">Contado</span>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td class="text-end">$<?= number_format($p->total, 2) ?></td>
-                                        <td class="text-center">
-                                            <?php
-                                            $estadoBadge = [
-                                                'pendiente' => 'badge-warning',
-                                                'facturada' => 'badge-success',
-                                                'anulada'   => 'badge-danger',
-                                            ];
-                                            $estadoLabel = [
-                                                'pendiente' => 'Pendiente',
-                                                'facturada' => 'Facturada',
-                                                'anulada'   => 'Anulada',
-                                            ];
-                                            ?>
-                                            <span class="badge <?= $estadoBadge[$p->estado] ?? 'badge-secondary' ?> px-2 py-1">
-                                                <?= $estadoLabel[$p->estado] ?? esc($p->estado) ?>
-                                            </span>
-                                        </td>
-                                        <td class="text-center">
-                                            <?= $p->created_at ? date('d/m/Y', strtotime($p->created_at)) : '—' ?>
-                                        </td>
-                                        <td class="text-center">
-                                            <a href="<?= base_url('pedidos/' . $p->id) ?>" class="btn btn-info btn-xs" title="Ver">
-                                                <i class="fa-solid fa-eye"></i>
-                                            </a>
-                                            <?php if ($p->estado === 'pendiente' && tienePermiso('editar_pedidos')): ?>
-                                                <a href="<?= base_url('pedidos/' . $p->id . '/editar') ?>" class="btn btn-primary btn-xs" title="Editar">
-                                                    <i class="fa-solid fa-pen"></i>
-                                                </a>
-                                            <?php endif; ?>
-                                            <?php if ($p->estado !== 'anulada' && tienePermiso('anular_pedidos')): ?>
-                                                <button class="btn btn-danger btn-xs btn-anular"
-                                                    data-id="<?= $p->id ?>"
-                                                    data-numero="<?= esc($p->numero) ?>"
-                                                    title="Anular">
-                                                    <i class="fa-solid fa-ban"></i>
-                                                </button>
-                                            <?php endif; ?>
-                                        </td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                        </tbody>
-                    </table>
-                </div>
+                <?php
+                $docLabels = [
+                    'factura'        => ['badge-info', 'Factura'],
+                    'credito_fiscal' => ['badge-warning', 'Crédito Fiscal'],
+                    'nota_remision'  => ['badge-secondary', 'Nota de Remisión'],
+                ];
+                $estadoBadge = ['pendiente' => 'badge-warning', 'facturada' => 'badge-success', 'anulada' => 'badge-danger'];
+                $estadoLabel = ['pendiente' => 'Pendiente', 'facturada' => 'Facturada', 'anulada' => 'Anulada'];
+                ?>
 
+                <?php if (empty($pedidos)): ?>
+                    <div class="text-center text-muted py-5 border rounded">
+                        <i class="fa-regular fa-folder-open fa-2x d-block mb-2"></i>No hay notas de pedido registradas.
+                    </div>
+                <?php else: ?>
+                    <div class="np-grid">
+                        <?php foreach ($pedidos as $p): ?>
+                            <?php [$docCls, $docTxt] = $docLabels[$p->tipo_documento] ?? ['badge-light', esc($p->tipo_documento)]; ?>
+                            <div class="np-card np-<?= esc($p->estado) ?>">
+                                <div class="np-head">
+                                    <a href="<?= base_url('pedidos/' . $p->id) ?>" class="np-num"><?= esc($p->numero) ?></a>
+                                    <span class="badge <?= $estadoBadge[$p->estado] ?? 'badge-secondary' ?> px-2 py-1"><?= $estadoLabel[$p->estado] ?? esc($p->estado) ?></span>
+                                </div>
+
+                                <div class="np-client" title="<?= esc($p->cliente_nombre) ?>"><i class="fa-regular fa-user mr-1 text-muted"></i><?= esc($p->cliente_nombre) ?></div>
+                                <?php if (!empty($puede_ver_todos) || !empty($p->vendedor_nombre)): ?>
+                                    <div class="np-meta"><i class="fa-solid fa-user-tie mr-1"></i><?= esc($p->vendedor_nombre ?: '—') ?></div>
+                                <?php endif; ?>
+
+                                <div class="np-tags">
+                                    <span class="badge <?= $docCls ?>"><?= $docTxt ?></span>
+                                    <?php if ($p->tipo_pago === 'credito'): ?>
+                                        <span class="badge badge-primary">Crédito <?= (int) $p->dias_credito ?> días</span>
+                                    <?php else: ?>
+                                        <span class="badge badge-light border">Contado</span>
+                                    <?php endif; ?>
+                                </div>
+
+                                <div class="np-foot">
+                                    <div>
+                                        <div class="np-total">$<?= number_format($p->total, 2) ?></div>
+                                        <div class="np-date"><i class="fa-regular fa-calendar mr-1"></i><?= $p->created_at ? date('d/m/Y', strtotime($p->created_at)) : '—' ?> · #<?= $p->id ?></div>
+                                    </div>
+                                    <div class="np-actions">
+                                        <a href="<?= base_url('pedidos/' . $p->id) ?>" class="btn btn-info btn-sm" title="Ver"><i class="fa-solid fa-eye"></i></a>
+                                        <?php if ($p->estado === 'pendiente' && tienePermiso('editar_pedidos')): ?>
+                                            <a href="<?= base_url('pedidos/' . $p->id . '/editar') ?>" class="btn btn-primary btn-sm" title="Editar"><i class="fa-solid fa-pen"></i></a>
+                                        <?php endif; ?>
+                                        <?php if ($p->estado !== 'anulada' && tienePermiso('anular_pedidos')): ?>
+                                            <button class="btn btn-danger btn-sm btn-anular" data-id="<?= $p->id ?>" data-numero="<?= esc($p->numero) ?>" title="Anular">
+                                                <i class="fa-solid fa-ban"></i>
+                                            </button>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+
+                <div class="mt-3">
                 <?= $pager->links('default', 'bootstrap_full') ?>
+                </div>
             </div>
         </div>
     </div>

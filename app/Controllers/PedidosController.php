@@ -11,6 +11,36 @@ use App\Models\ClienteModel;
 class PedidosController extends BaseController
 {
     // ──────────────────────────────────────────────
+    //  ACCESO POR VENDEDOR
+    // ──────────────────────────────────────────────
+
+    /** ID del vendedor ligado al usuario en sesión (0 si no tiene). */
+    private function vendedorDelUsuario(): int
+    {
+        $row = \Config\Database::connect()->table('users')
+            ->select('seller_id')->where('id', session()->get('id'))->get()->getRow();
+
+        return (int) ($row->seller_id ?? 0);
+    }
+
+    /**
+     * Sin el permiso "Ver documentos todos vendedores" solo se puede ver y tocar
+     * las notas del propio vendedor (evita ver o abrir por URL las de otros).
+     */
+    private function puedeAccederPedido(int $id): bool
+    {
+        if (tienePermiso('ver_documentos_todos_vendedores')) {
+            return true;
+        }
+        $row = \Config\Database::connect()->table('pedidos_head')->select('vendedor_id')->where('id', $id)->get()->getRow();
+        if (!$row) {
+            return true;   // inexistente: el método ya responde "no encontrada"
+        }
+
+        return (int) $row->vendedor_id === $this->vendedorDelUsuario() && $this->vendedorDelUsuario() > 0;
+    }
+
+    // ──────────────────────────────────────────────
     //  LISTADO
     // ──────────────────────────────────────────────
 
@@ -31,6 +61,12 @@ class PedidosController extends BaseController
             'fecha_fin'      => $this->request->getGet('fecha_fin'),
         ];
 
+        // Sin "Ver documentos todos vendedores": se fuerza el filtro al vendedor del usuario
+        $puedeVerTodos = tienePermiso('ver_documentos_todos_vendedores');
+        if (!$puedeVerTodos) {
+            $filtros['vendedor_id'] = $this->vendedorDelUsuario();
+        }
+
         $pedidos = $model->listar($filtros)->paginate(15);
         $pager   = $model->pager;
 
@@ -38,10 +74,11 @@ class PedidosController extends BaseController
         $sellers = $db->table('sellers')->select('id, seller')->orderBy('seller', 'ASC')->get()->getResult();
 
         return view('pedidos/index', [
-            'pedidos'  => $pedidos,
-            'pager'    => $pager,
-            'filtros'  => $filtros,
-            'sellers'  => $sellers,
+            'pedidos'         => $pedidos,
+            'pager'           => $pager,
+            'filtros'         => $filtros,
+            'sellers'         => $sellers,
+            'puede_ver_todos' => $puedeVerTodos,
         ]);
     }
 
@@ -266,6 +303,10 @@ class PedidosController extends BaseController
         $chk = requerirPermiso('ver_pedidos');
         if ($chk !== true) return $chk;
 
+        if (!$this->puedeAccederPedido($id)) {
+            return redirect()->to('/pedidos')->with('error', 'No tienes acceso a esta nota.');
+        }
+
         $headModel = new PedidoHeadModel();
         $detModel  = new PedidoDetalleModel();
         $logModel  = new PedidoLogModel();
@@ -340,6 +381,10 @@ class PedidosController extends BaseController
     {
         $chk = requerirPermiso('ver_pedidos');
         if ($chk !== true) return $chk;
+
+        if (!$this->puedeAccederPedido($id)) {
+            return redirect()->to('/pedidos')->with('error', 'No tienes acceso a esta nota.');
+        }
 
         $headModel = new PedidoHeadModel();
         $detModel  = new PedidoDetalleModel();
@@ -441,6 +486,10 @@ class PedidosController extends BaseController
         $chk = requerirPermiso('editar_pedidos');
         if ($chk !== true) return $chk;
 
+        if (!$this->puedeAccederPedido($id)) {
+            return redirect()->to('/pedidos')->with('error', 'No tienes acceso a esta nota.');
+        }
+
         $headModel = new PedidoHeadModel();
         $detModel  = new PedidoDetalleModel();
 
@@ -465,6 +514,10 @@ class PedidosController extends BaseController
     {
         $chk = requerirPermiso('editar_pedidos');
         if ($chk !== true) return $chk;
+
+        if (!$this->puedeAccederPedido($id)) {
+            return redirect()->to('/pedidos')->with('error', 'No tienes acceso a esta nota.');
+        }
 
         $db      = \Config\Database::connect();
         $session = session();
@@ -657,6 +710,10 @@ class PedidosController extends BaseController
         $chk = requerirPermiso('editar_pedidos');
         if ($chk !== true) return $chk;
 
+        if (!$this->puedeAccederPedido($id)) {
+            return redirect()->to('/pedidos')->with('error', 'No tienes acceso a esta nota.');
+        }
+
         $headModel = new PedidoHeadModel();
         $detModel  = new PedidoDetalleModel();
 
@@ -694,6 +751,10 @@ class PedidosController extends BaseController
     {
         $chk = requerirPermiso('editar_pedidos');
         if ($chk !== true) return $chk;
+
+        if (!$this->puedeAccederPedido($id)) {
+            return redirect()->to('/pedidos')->with('error', 'No tienes acceso a esta nota.');
+        }
 
         $db      = \Config\Database::connect();
         $session = session();
@@ -896,6 +957,10 @@ class PedidosController extends BaseController
             return $this->response->setJSON(['success' => false, 'message' => 'Sin permiso.']);
         }
 
+        if (!$this->puedeAccederPedido($id)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'No tienes acceso a esta nota.']);
+        }
+
         $session   = session();
         $headModel = new PedidoHeadModel();
         $pedido    = $headModel->find($id);
@@ -932,6 +997,10 @@ class PedidosController extends BaseController
         $chk = requerirPermiso('editar_pedidos');
         if ($chk !== true) {
             return $this->response->setJSON(['success' => false, 'message' => 'Sin permiso.']);
+        }
+
+        if (!$this->puedeAccederPedido($id)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'No tienes acceso a esta nota.']);
         }
 
         $session   = session();
