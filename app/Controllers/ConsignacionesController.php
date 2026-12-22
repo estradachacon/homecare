@@ -1517,7 +1517,7 @@ class ConsignacionesController extends BaseController
 
     public function editar(int $id)
     {
-        $chk = requerirPermiso('crear_consignaciones');
+        $chk = requerirPermiso('editar_consignaciones');
         if ($chk !== true) return $chk;
 
         $headModel   = new ConsignacionHeadModel();
@@ -1576,7 +1576,7 @@ class ConsignacionesController extends BaseController
 
     public function actualizar(int $id)
     {
-        $chk = requerirPermiso('crear_consignaciones');
+        $chk = requerirPermiso('editar_consignaciones');
         if ($chk !== true) return $chk;
 
         $db      = \Config\Database::connect();

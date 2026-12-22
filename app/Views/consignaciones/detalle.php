@@ -174,7 +174,7 @@
                         </div>
 
                         <div class="d-flex flex-wrap gap-2 justify-content-end">
-                            <?php if ($consignacion->estado === 'abierta' && tienePermiso('crear_consignaciones')): ?>
+                            <?php if ($consignacion->estado === 'abierta' && tienePermiso('editar_consignaciones')): ?>
                                 <a href="<?= base_url('consignaciones/' . $consignacion->id . '/editar') ?>" class="btn btn-info btn-sm mr-1"> <i class="fa-solid fa-edit mr-1"></i> Editar</a>
                             <?php endif; ?>
 

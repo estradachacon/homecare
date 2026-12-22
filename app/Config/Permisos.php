@@ -46,6 +46,7 @@ class Permisos extends BaseConfig
         'Consignaciones' => [
             'ver_consignaciones',
             'crear_consignaciones',
+            'editar_consignaciones',
             'cerrar_consignaciones',
             'anular_consignaciones',
             'aprobar_consignaciones',

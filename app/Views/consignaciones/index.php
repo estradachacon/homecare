@@ -216,11 +216,18 @@
         <div class="card">
             <div class="card-header d-flex justify-content-between">
                 <h4 class="header-title mb-0">Notas de Envío</h4>
-                <?php if (tienePermiso('crear_consignaciones')): ?>
-                    <a href="<?= base_url('consignaciones/crear') ?>" class="btn btn-success btn-sm">
-                        <i class="fa-solid fa-plus"></i> Nueva Nota
-                    </a>
-                <?php endif; ?>
+                <div class="d-flex flex-wrap gap-2">
+                    <?php if (tienePermiso('crear_consignacion_emergencia')): ?>
+                        <a href="<?= base_url('consignaciones/crear-emergencia') ?>" class="btn btn-warning btn-sm mr-1">
+                            <i class="fa-solid fa-bolt"></i> NE Stock Emergencia
+                        </a>
+                    <?php endif; ?>
+                    <?php if (tienePermiso('crear_consignaciones')): ?>
+                        <a href="<?= base_url('consignaciones/crear') ?>" class="btn btn-success btn-sm">
+                            <i class="fa-solid fa-plus"></i> Nueva Nota
+                        </a>
+                    <?php endif; ?>
+                </div>
             </div>
 
             <div class="card-body">
