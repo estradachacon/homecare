@@ -2961,8 +2961,13 @@ CCF YA VIENE SIN IVA
                 'saldo'           => $saldo,
             ]);
 
+            // Solo se contra-reversa si la anulación dejó un asiento de reversa (si la contabilidad
+            // de ventas no estaba configurada, no hubo asiento y no hay nada que ajustar).
             $msgConta = '';
-            if (in_array($factura->tipo_dte, ['01', '03'], true)) {
+            $hayReversa = $db->table('cont_asientos_head')
+                ->where('documento_tipo', 'factura')->where('documento_id', $id)
+                ->like('descripcion', 'REVERSA', 'after')->countAllResults() > 0;
+            if ($hayReversa && in_array($factura->tipo_dte, ['01', '03'], true)) {
                 $msgConta = $this->_asientoAjusteFactura($factura, (int) $id, $userId, 'RESTAURACIÓN', false);
             }
         } catch (\Throwable $e) {
@@ -3043,7 +3048,9 @@ CCF YA VIENE SIN IVA
             $msgConta = '';
 
             // Contabilidad: si estaba vigente, se reversa (si ya estaba anulada, la reversa ya existe)
-            if ((int) $factura->anulada === 0 && in_array($factura->tipo_dte, ['01', '03'], true)) {
+            $tieneAsiento = $db->table('cont_asientos_head')
+                ->where('documento_tipo', 'factura')->where('documento_id', $id)->countAllResults() > 0;
+            if ((int) $factura->anulada === 0 && $tieneAsiento && in_array($factura->tipo_dte, ['01', '03'], true)) {
                 $msgConta = $this->_asientoAjusteFactura($factura, (int) $id, $userId, 'REVERSA: Eliminación', true);
             }
 
