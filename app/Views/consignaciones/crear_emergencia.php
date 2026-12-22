@@ -92,14 +92,14 @@
 
                         <div class="col-md-4">
                             <label class="form-label text-muted small">Vendedor / Representante <span class="text-danger">*</span></label>
-                            <?php if (!empty($vendedor_id)): ?>
+                            <?php if (!empty($vendedor_id) && empty($puede_elegir)): ?>
                                 <input type="text" id="vendedorNombre" class="form-control" value="<?= esc($vendedor_nombre) ?>" readonly>
                                 <input type="hidden" name="vendedor_id" value="<?= esc($vendedor_id) ?>">
                             <?php else: ?>
                                 <select name="vendedor_id" id="selectVendedor" class="form-control" required>
                                     <option value="">Seleccione...</option>
                                     <?php foreach ($vendedores as $v): ?>
-                                        <option value="<?= $v->id ?>"><?= esc($v->seller) ?></option>
+                                        <option value="<?= $v->id ?>" <?= (!empty($vendedor_id) && (int)$vendedor_id === (int)$v->id) ? 'selected' : '' ?>><?= esc($v->seller) ?></option>
                                     <?php endforeach; ?>
                                 </select>
                             <?php endif; ?>

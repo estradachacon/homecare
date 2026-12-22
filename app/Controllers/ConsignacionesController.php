@@ -208,11 +208,16 @@ class ConsignacionesController extends BaseController
             ->select('sellers.id, sellers.seller')
             ->get()->getRow();
 
+        // Con "ver documentos de todos los vendedores" (o sin vendedor ligado) se muestra el selector,
+        // con el vendedor logueado preseleccionado.
+        $puedeElegir = tienePermiso('ver_documentos_todos_vendedores') || !$seller;
+
         return view('consignaciones/crear_emergencia', [
             'numero_sugerido' => $headModel->siguienteNumero(),
             'vendedor_id'     => $seller->id     ?? null,
             'vendedor_nombre' => $seller->seller  ?? null,
-            'vendedores'      => $seller ? [] : $sellerModel->orderBy('seller', 'ASC')->findAll(),
+            'puede_elegir'    => $puedeElegir,
+            'vendedores'      => $puedeElegir ? $sellerModel->orderBy('seller', 'ASC')->findAll() : [],
         ]);
     }
 
