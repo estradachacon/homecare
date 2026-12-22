@@ -165,6 +165,8 @@ $routes->group('', ['filter' => 'auth'], function ($routes) {    // Grupo del Da
     $routes->get('facturas/(:num)/json', 'Facturas::json/$1');
     $routes->get('facturas/(:num)', 'Facturas::detalle/$1');
     $routes->post('facturas/anular/(:num)', 'Facturas::anular/$1');
+    $routes->post('facturas/restaurar/(:num)', 'Facturas::restaurar/$1');
+    $routes->post('facturas/eliminar/(:num)', 'Facturas::eliminar/$1');
     $routes->post('facturas/invalidar/(:num)', 'Facturas::invalidar/$1');
     $routes->post('facturas/validar-documento-relacionado', 'Facturas::validarDocumentoRelacionado');
 

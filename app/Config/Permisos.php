@@ -22,6 +22,8 @@ class Permisos extends BaseConfig
             'eliminar_clientes',
             'fusionar_clientes',
             'anular_factura',
+            'restaurar_factura',
+            'eliminar_factura',
             'ver_tipo_venta',
             'crear_tipo_venta',
             'editar_tipo_venta',

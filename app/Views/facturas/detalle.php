@@ -608,6 +608,19 @@ $tipoVenta = $factura->tipo_venta_nombre ?? null;
 
                         <?php endif; ?>
 
+                        <div class="d-flex flex-wrap gap-2 mt-2">
+                            <?php if (tienePermiso('restaurar_factura') && ($factura->anulada ?? 0) == 1): ?>
+                                <button type="button" id="btnRestaurarFactura" class="btn btn-outline-success">
+                                    <i class="fa-solid fa-rotate-left me-1"></i> Revertir anulación
+                                </button>
+                            <?php endif; ?>
+                            <?php if (tienePermiso('eliminar_factura')): ?>
+                                <button type="button" id="btnEliminarFactura" class="btn btn-outline-dark">
+                                    <i class="fa-solid fa-trash me-1"></i> Eliminar factura
+                                </button>
+                            <?php endif; ?>
+                        </div>
+
                     </div>
 
                     <!-- TOTALES -->
@@ -1091,6 +1104,41 @@ $tipoVenta = $factura->tipo_venta_nombre ?? null;
         } catch (error) {
             window.open("<?= esc($pdfUrl) ?>", '_blank');
         }
+    });
+
+    // ── Revertir anulación / Eliminar factura ──
+    function accionFactura(url, titulo, html, confirmar, color) {
+        Swal.fire({
+            title: titulo, html: html, icon: 'warning', showCancelButton: true,
+            confirmButtonText: confirmar, cancelButtonText: 'Cancelar', confirmButtonColor: color
+        }).then(res => {
+            if (!res.isConfirmed) return;
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || ''
+                }
+            })
+            .then(r => r.json())
+            .then(d => {
+                Swal.fire(d.success ? 'Listo' : 'No se pudo', d.message, d.success ? 'success' : 'error')
+                    .then(() => { if (d.success) { if (url.includes('/eliminar/')) location.href = "<?= base_url('facturas') ?>"; else location.reload(); } });
+            })
+            .catch(() => Swal.fire('Error', 'Error de comunicación con el servidor.', 'error'));
+        });
+    }
+
+    document.getElementById('btnRestaurarFactura')?.addEventListener('click', function() {
+        accionFactura("<?= base_url('facturas/restaurar/' . $factura->id) ?>", '¿Revertir la anulación?',
+            'La factura volverá a estar <b>vigente</b>: se reaplican los pagos que se revirtieron al anularla y se genera el asiento contable de ajuste.<br><small class="text-muted">Si la anulación fue reportada a Hacienda, ese trámite no se deshace desde aquí.</small>',
+            'Sí, revertir', '#198754');
+    });
+
+    document.getElementById('btnEliminarFactura')?.addEventListener('click', function() {
+        accionFactura("<?= base_url('facturas/eliminar/' . $factura->id) ?>", '¿Eliminar esta factura?',
+            'Se borrará la factura con su detalle y movimientos de inventario (la existencia vuelve). Si estaba vigente se genera la reversa contable. <b>No se puede deshacer.</b>',
+            'Sí, eliminar', '#212529');
     });
 
     document.getElementById('btnAnularFactura')?.addEventListener('click', function() {

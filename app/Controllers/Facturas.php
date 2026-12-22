@@ -2768,6 +2768,324 @@ CCF YA VIENE SIN IVA
     }
 
     // ─────────────────────────────────────────────
+    //  RESTAURAR (revertir anulación) / ELIMINAR FACTURA
+    // ─────────────────────────────────────────────
+
+    /**
+     * Genera un asiento contable de ajuste para una factura 01/03.
+     * $invertir = true  → reversa (DEBE↔HABER): se usa al eliminar una factura vigente.
+     * $invertir = false → mismas líneas que la venta original: contra-reversa al restaurar una anulada.
+     * Lanza excepción si no se puede (para abortar la operación completa).
+     */
+    private function _asientoAjusteFactura(object $factura, int $id, $userId, string $etiqueta, bool $invertir): string
+    {
+        helper('cont_ventas');
+        $contHeadModel    = new \App\Models\ContAsientosHeadModel();
+        $contDetalleModel = new \App\Models\ContAsientosDetalleModel();
+        $periodosModel    = new \App\Models\ContPeriodosModel();
+
+        $periodo = $periodosModel->abrirObtenerPeriodo((int) date('Y'), (int) date('n'));
+        if (!$periodo) {
+            throw new \Exception('El período contable de ' . date('m/Y') . ' está cerrado; ábrelo antes de continuar.');
+        }
+
+        $ref           = substr($factura->numero_control, -6);
+        $tipoDteHelper = $factura->tipo_dte === '03' ? 'CCF' : 'FAC';
+        $monto         = $factura->tipo_dte === '03' ? (float) $factura->total_gravada : (float) $factura->monto_total_operacion;
+        $retencion     = (float) ($factura->iva_rete1 ?? 0);
+        if ($monto <= 0) {
+            throw new \Exception("Monto de factura inválido ({$monto}).");
+        }
+
+        $cxcOverrideId = null;
+        if (!empty($factura->receptor_id)) {
+            $cli = (new \App\Models\ClienteModel())->select('id, cuenta_contable_id')->find((int) $factura->receptor_id);
+            if ($cli && !empty($cli->cuenta_contable_id)) {
+                $cxcOverrideId = (int) $cli->cuenta_contable_id;
+            }
+        }
+
+        $descripcion = $etiqueta . ' ' . $tipoDteHelper . ' ' . $ref;
+        $resultado = cont_asiento_venta_json($tipoDteHelper, $monto, $retencion, $ref, $periodo->id, date('Y-m-d'), $descripcion, null, $cxcOverrideId);
+        if (!$resultado['ok']) {
+            throw new \Exception('Error al calcular líneas contables: ' . implode(', ', $resultado['errores']));
+        }
+
+        $payload = $resultado['payload'];
+        $lineas  = [];
+        foreach ($payload['lineas'] as $l) {
+            $lineas[] = [
+                'cuenta_id'   => $l['cuenta_id'],
+                'descripcion' => $etiqueta . ': ' . $l['descripcion'],
+                'debe'        => $invertir ? $l['haber'] : $l['debe'],
+                'haber'       => $invertir ? $l['debe']  : $l['haber'],
+            ];
+        }
+
+        $totalDebe  = round(array_sum(array_column($lineas, 'debe')), 2);
+        $totalHaber = round(array_sum(array_column($lineas, 'haber')), 2);
+
+        $tipoPartidaId = !empty($payload['tipo_partida_id']) ? (int) $payload['tipo_partida_id'] : null;
+        $numPartida    = $tipoPartidaId ? $contHeadModel->getSiguienteNumeroPartida($tipoPartidaId, (int) date('Y')) : null;
+        $numAsiento    = $contHeadModel->getSiguienteNumero();
+
+        $asientoId = $contHeadModel->insert([
+            'numero_asiento'     => $numAsiento,
+            'numero_partida'     => $numPartida,
+            'fecha'              => date('Y-m-d'),
+            'descripcion'        => $descripcion,
+            'tipo'               => 'DIARIO',
+            'tipo_partida_id'    => $tipoPartidaId,
+            'estado'             => 'APROBADO',
+            'periodo_id'         => $periodo->id,
+            'total_debe'         => $totalDebe,
+            'total_haber'        => $totalHaber,
+            'referencia'         => $etiqueta . ' ' . $ref,
+            'documento_tipo'     => 'factura',
+            'documento_id'       => $id,
+            'usuario_id'         => $userId,
+            'usuario_aprueba_id' => $userId,
+            'fecha_aprobacion'   => date('Y-m-d H:i:s'),
+        ]);
+        if (!$asientoId) {
+            throw new \Exception('No se pudo insertar el encabezado del asiento.');
+        }
+
+        foreach ($lineas as $i => $l) {
+            $contDetalleModel->insert([
+                'asiento_id'  => $asientoId,
+                'cuenta_id'   => $l['cuenta_id'],
+                'descripcion' => $l['descripcion'],
+                'debe'        => $l['debe'],
+                'haber'       => $l['haber'],
+                'orden'       => $i + 1,
+            ]);
+        }
+
+        $contHeadModel->aprobarConSaldos($asientoId, $lineas, $periodo->id, date('Y-m-d'), $descripcion, 'DIARIO', $periodo);
+
+        return ' Asiento AST-' . str_pad($numAsiento, 5, '0', STR_PAD_LEFT) . ' generado.';
+    }
+
+    /**
+     * Revierte la anulación de una factura: la deja vigente otra vez,
+     * reaplica los pagos que se revirtieron al anularla (saldo bancario y saldo
+     * de la factura) y contra-reversa el asiento contable.
+     * No re-vincula Notas de Pedido ni cierres de consignación (quedan como estaban).
+     */
+    public function restaurar($id)
+    {
+        if (!tienePermiso('restaurar_factura')) {
+            return $this->response->setJSON(['success' => false, 'message' => 'No tienes permiso para restaurar facturas.']);
+        }
+
+        $userId  = session()->get('id');
+        $factura = (new FacturaHeadModel())->find($id);
+
+        if (!$factura) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Factura no encontrada.']);
+        }
+        if (!$this->puedeAccederFactura($factura)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'No tienes acceso a esta factura.']);
+        }
+        if ((int) $factura->anulada !== 1) {
+            return $this->response->setJSON(['success' => false, 'message' => 'La factura no está anulada.']);
+        }
+
+        $db = \Config\Database::connect();
+
+        $pagosDetailsModel = new PagosDetailsModel();
+        $pagosHeadModel    = new PagosHeadModel();
+        $transactionModel  = new TransactionModel();
+        $accountModel      = new AccountModel();
+
+        $ref = substr($factura->numero_control, -6);
+        $db->transStart();
+
+        try {
+            // Pagos revertidos por la anulación de la factura (mismo momento, y el pago no fue anulado aparte)
+            $detalles = [];
+            if (!empty($factura->fecha_anulacion)) {
+                $ini = date('Y-m-d H:i:s', strtotime($factura->fecha_anulacion) - 120);
+                $fin = date('Y-m-d H:i:s', strtotime($factura->fecha_anulacion) + 120);
+                $detalles = $pagosDetailsModel
+                    ->where('factura_id', $id)
+                    ->where('anulado', 1)
+                    ->where('anulado_at >=', $ini)
+                    ->where('anulado_at <=', $fin)
+                    ->findAll();
+            }
+
+            $reaplicado = 0.0;
+            foreach ($detalles as $detalle) {
+                $pago = $pagosHeadModel->find($detalle->pago_id);
+                if (!$pago || (int) ($pago->anulado ?? 0) === 1) {
+                    continue;   // el pago completo fue anulado por separado: no se toca
+                }
+
+                $accountId = $pago->numero_cuenta_bancaria ?? 1;
+                $cuenta    = $accountModel->find($accountId);
+                if (!$cuenta) {
+                    $accountId = 1;
+                    $cuenta    = $accountModel->find($accountId);
+                }
+                if ($cuenta) {
+                    $accountModel->update($accountId, ['balance' => (float) $cuenta->balance + (float) $detalle->monto]);
+                    $transactionModel->addEntrada(
+                        $accountId,
+                        $detalle->monto,
+                        'Reposición por restauración de factura',
+                        'Factura Nº ' . $ref,
+                        $detalle->pago_id
+                    );
+                }
+
+                $pagosDetailsModel->update($detalle->id, [
+                    'anulado'    => 0,
+                    'anulado_at' => null,
+                    'anulado_by' => null,
+                ]);
+                $reaplicado += (float) $detalle->monto;
+            }
+
+            // Saldo = total - pagos vigentes
+            $pagado = (float) ($db->table('pagos_details')
+                ->selectSum('monto', 'm')->where('factura_id', $id)->where('anulado', 0)
+                ->get()->getRow()->m ?? 0);
+            $saldo = max(0, round((float) $factura->total_pagar - $pagado, 2));
+
+            $db->table('facturas_head')->where('id', $id)->update([
+                'anulada'         => 0,
+                'anulada_por'     => null,
+                'fecha_anulacion' => null,
+                'saldo'           => $saldo,
+            ]);
+
+            $msgConta = '';
+            if (in_array($factura->tipo_dte, ['01', '03'], true)) {
+                $msgConta = $this->_asientoAjusteFactura($factura, (int) $id, $userId, 'RESTAURACIÓN', false);
+            }
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            return $this->response->setJSON(['success' => false, 'message' => 'No se pudo restaurar: ' . $e->getMessage()]);
+        }
+
+        $db->transComplete();
+        if ($db->transStatus() === false) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Error al restaurar la factura.']);
+        }
+
+        registrar_bitacora(
+            'Restauración de factura',
+            'Facturas',
+            'Revirtió la anulación de la factura Nº ' . $ref . ' (total $' . number_format($factura->total_pagar, 2)
+                . ', pagos reaplicados $' . number_format($reaplicado, 2) . ').',
+            $userId
+        );
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'Anulación revertida. Saldo actual: $' . number_format($saldo, 2) . '.' . $msgConta
+                . ' Si la factura estaba vinculada a una Nota de Pedido o a un cierre de consignación, revísalos manualmente.',
+        ]);
+    }
+
+    /**
+     * Elimina una factura para poder corregirla/volverla a cargar.
+     * Bloquea si tiene pagos vigentes, quedan, recuperos, comisiones o notas de crédito vigentes.
+     * Limpia detalle, JSON, movimientos de inventario (la existencia vuelve) y desvincula NP/consignaciones.
+     * Los asientos contables NO se borran: se genera la reversa si la factura estaba vigente.
+     */
+    public function eliminar($id)
+    {
+        if (!tienePermiso('eliminar_factura')) {
+            return $this->response->setJSON(['success' => false, 'message' => 'No tienes permiso para eliminar facturas.']);
+        }
+
+        $userId  = session()->get('id');
+        $factura = (new FacturaHeadModel())->find($id);
+
+        if (!$factura) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Factura no encontrada.']);
+        }
+        if (!$this->puedeAccederFactura($factura)) {
+            return $this->response->setJSON(['success' => false, 'message' => 'No tienes acceso a esta factura.']);
+        }
+
+        $db  = \Config\Database::connect();
+        $ref = substr($factura->numero_control, -6);
+
+        // ── Bloqueos ──
+        $bloqueos = [];
+        $n = $db->table('pagos_details')->where('factura_id', $id)->where('anulado', 0)->countAllResults();
+        if ($n) $bloqueos[] = "tiene {$n} pago(s) aplicado(s) vigente(s) (anula primero la factura o los pagos)";
+        $n = $db->table('quedan_facturas')->where('factura_id', $id)->countAllResults();
+        if ($n) $bloqueos[] = 'está incluida en un quedan';
+        $n = $db->table('recuperos_detalle')->where('factura_id', $id)->countAllResults();
+        if ($n) $bloqueos[] = 'está incluida en un recupero';
+        $n = $db->table('comision_detalles')->where('factura_id', $id)->countAllResults();
+        if ($n) $bloqueos[] = 'ya fue considerada en una comisión';
+        if (!empty($factura->codigo_generacion)) {
+            $n = $db->table('facturas_head')
+                ->where('codigo_generacion_relacionado', $factura->codigo_generacion)
+                ->where('anulada', 0)->countAllResults();
+            if ($n) $bloqueos[] = "tiene {$n} nota(s) de crédito vigente(s) relacionada(s)";
+        }
+        if ($bloqueos) {
+            return $this->response->setJSON([
+                'success' => false,
+                'message' => 'No se puede eliminar la factura Nº ' . $ref . ': ' . implode('; ', $bloqueos) . '.',
+            ]);
+        }
+
+        $db->transStart();
+        try {
+            $msgConta = '';
+
+            // Contabilidad: si estaba vigente, se reversa (si ya estaba anulada, la reversa ya existe)
+            if ((int) $factura->anulada === 0 && in_array($factura->tipo_dte, ['01', '03'], true)) {
+                $msgConta = $this->_asientoAjusteFactura($factura, (int) $id, $userId, 'REVERSA: Eliminación', true);
+            }
+
+            // Notas de pedido y cierres de consignación
+            $db->table('pedidos_head')->where('factura_id', $id)->update(['factura_id' => null]);
+            if ((int) $factura->anulada === 0) {
+                $this->_reabrirConsignacionesPorFactura((int) $id, null, 'Se eliminó la factura Nº ' . $ref . '.', $userId);
+            }
+            $db->table('consignaciones_cierres_facturas')->where('factura_id', $id)->delete();
+
+            // Inventario, detalle, JSON y pagos ya anulados
+            $db->table('productos_movimientos')->where('referencia_tipo', 'factura')->where('referencia_id', $id)->delete();
+            $db->table('pagos_details')->where('factura_id', $id)->where('anulado', 1)->delete();
+            $db->table('factura_detalles')->where('factura_id', $id)->delete();
+            $db->table('facturas_json')->where('factura_id', $id)->delete();
+            $db->table('facturas_head')->where('id', $id)->delete();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            return $this->response->setJSON(['success' => false, 'message' => 'No se pudo eliminar: ' . $e->getMessage()]);
+        }
+        $db->transComplete();
+
+        if ($db->transStatus() === false) {
+            return $this->response->setJSON(['success' => false, 'message' => 'Error al eliminar la factura.']);
+        }
+
+        registrar_bitacora(
+            'Eliminación de factura',
+            'Facturas',
+            'Eliminó factura ' . $factura->numero_control . ' (tipo ' . $factura->tipo_dte . ', total $'
+                . number_format($factura->total_pagar, 2) . ', emitida ' . $factura->fecha_emision . ', '
+                . ((int) $factura->anulada ? 'anulada' : 'vigente') . ').',
+            $userId
+        );
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'Factura eliminada.' . $msgConta,
+        ]);
+    }
+
+    // ─────────────────────────────────────────────
     //  INVALIDACIÓN DTE (reporta a MH + anula local)
     // ─────────────────────────────────────────────
 
