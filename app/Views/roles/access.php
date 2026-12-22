@@ -18,9 +18,9 @@
 
                     <?php foreach ($permisos as $modulo => $acciones): ?>
                         <div class="card mb-4 border-primary">
-                            <div class="card-header bg-primary text-white fw-bold d-flex justify-content-between align-items-center">
+                            <div class="card-header bg-primary text-white fw-bold d-flex justify-content-between">
                                 <span><i class="fas fa-cubes"></i> Módulo: <?= esc($modulo) ?></span>
-                                <label class="mb-0 d-flex align-items-center" style="cursor:pointer; font-weight:normal; font-size:.9rem;">
+                                <label class="mb-0 d-flex" style="cursor:pointer; font-weight:normal; font-size:.9rem;">
                                     <input type="checkbox" class="chk-modulo mr-2" style="width:1.1rem;height:1.1rem;cursor:pointer;">
                                     Marcar todos
                                 </label>
