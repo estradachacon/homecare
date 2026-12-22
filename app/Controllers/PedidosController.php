@@ -64,7 +64,7 @@ class PedidosController extends BaseController
         // Sin "Ver documentos todos vendedores": se fuerza el filtro al vendedor del usuario
         $puedeVerTodos = tienePermiso('ver_documentos_todos_vendedores');
         if (!$puedeVerTodos) {
-            $filtros['vendedor_id'] = $this->vendedorDelUsuario();
+            $filtros['vendedor_id'] = $this->vendedorDelUsuario() ?: -1;   // -1: sin vendedor ligado => no ve nada (0 equivale a "sin filtro")
         }
 
         $pedidos = $model->listar($filtros)->paginate(15);
